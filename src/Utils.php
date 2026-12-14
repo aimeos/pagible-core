@@ -270,19 +270,6 @@ class Utils
 
 
     /**
-     * Tests if the value is a valid language code offered by the admin backend of the tenant.
-     *
-     * @param string $code Language code
-     * @return bool TRUE if the code is valid and offered
-     */
-    public static function isAdminLocale( string $code ) : bool
-    {
-        $locales = self::adminLocales();
-        return self::isValidLang( $code ) && ( !$locales || in_array( $code, $locales, true ) );
-    }
-
-
-    /**
      * Tests if the value is a valid language code from "cms.locales" (if configured).
      *
      * @param string $code Language code
@@ -330,36 +317,16 @@ class Utils
 
 
     /**
-     * Returns the default language of the admin backend for the current tenant.
+     * Returns the default language for new pages.
      *
-     * @return string The application locale if the tenant offers it, else the first offered language
+     * @return string The application locale if configured in "cms.locales", else the first configured language
      */
-    public static function adminLocale() : string
+    public static function defaultLocale() : string
     {
         $locale = (string) config( 'app.locale', 'en' );
-        $locales = self::adminLocales();
-
-        return !$locales || in_array( $locale, $locales, true ) ? $locale : $locales[0];
-    }
-
-
-    /**
-     * Returns the language codes offered by the admin backend for the current tenant.
-     *
-     * Tenants can offer less languages ("cms.admin.locales" setting), the frontend still
-     * renders the variants of all configured languages.
-     *
-     * @return array<int, string> Language codes from "cms.locales" offered by the tenant
-     */
-    public static function adminLocales() : array
-    {
         $locales = self::locales();
 
-        if( $offered = (array) Settings::get( 'cms.admin.locales' ) ) {
-            return array_values( array_intersect( $locales, array_map( 'strval', $offered ) ) ) ?: $locales;
-        }
-
-        return $locales;
+        return !$locales || in_array( $locale, $locales, true ) ? $locale : $locales[0];
     }
 
 

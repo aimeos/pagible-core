@@ -8,8 +8,6 @@
 namespace Aimeos\Cms\Concerns;
 
 use Aimeos\Cms\Models\Version;
-use Aimeos\Cms\Settings;
-use Aimeos\Cms\Tenancy;
 
 
 /**
@@ -33,8 +31,7 @@ trait PrunesVersions
             return;
         }
 
-        // the number of kept versions is a setting of the passed tenant
-        $num = max( 0, (int) Tenancy::run( $tenant, fn() => Settings::get( 'cms.versions', 10 ) ) );
+        $num = max( 0, (int) config( 'cms.versions', 10 ) );
         $stale = new \SplTempFileObject( 1024 * 1024 );
         $stale->setFlags( \SplFileObject::READ_CSV | \SplFileObject::SKIP_EMPTY );
         $stale->setCsvControl( ',', '"', '' );

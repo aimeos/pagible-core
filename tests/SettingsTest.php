@@ -10,10 +10,7 @@ namespace Tests;
 use Aimeos\Cms\Events\SettingsSaved;
 use Aimeos\Cms\Exceptions\InvalidInputException;
 use Aimeos\Cms\Exceptions\PermissionException;
-use Aimeos\Cms\Jobs\PruneVersions;
-use Aimeos\Cms\Models\Element;
 use Aimeos\Cms\Models\Setting;
-use Aimeos\Cms\Models\Version;
 use Aimeos\Cms\Permission;
 use Aimeos\Cms\Settings;
 use Aimeos\Cms\Tenancy;
@@ -76,7 +73,7 @@ class SettingsTest extends CoreTestAbstract
     {
         $core = array_filter( Settings::describe(), fn( $item ) => $item['group'] === 'core' );
 
-        $this->assertEquals( ['cms.navdepth', 'cms.translate.fallback', 'cms.versions', 'cms.image.quality'], array_values( array_column( $core, 'key' ) ) );
+        $this->assertEquals( ['cms.navdepth', 'cms.translate.fallback', 'cms.image.quality'], array_values( array_column( $core, 'key' ) ) );
         $this->assertEquals( 'number', Settings::field( 'cms.navdepth' )['type'] );
         $this->assertNull( Settings::field( 'cms.db' ) );
     }
@@ -134,9 +131,9 @@ class SettingsTest extends CoreTestAbstract
         Event::fake( [SettingsSaved::class] );
         config( ['cms.navdepth' => 3, 'cms.watch.channel' => 'cms'] );
 
-        Settings::save( ['cms.navdepth' => '5', 'cms.translate.fallback' => 'source'], $this->actor() );
+        Settings::save( ['cms.navdepth' => '4', 'cms.translate.fallback' => 'source'], $this->actor() );
 
-        $this->assertSame( 5, Settings::get( 'cms.navdepth' ) );
+        $this->assertSame( 4, Settings::get( 'cms.navdepth' ) );
         $this->assertSame( 'source', Settings::get( 'cms.translate.fallback' ) );
         $this->assertTrue( Settings::overridden( 'cms.navdepth' ) );
         $this->assertEquals( 'editor@testbench', Setting::where( 'key', 'cms.navdepth' )->value( 'editor' ) );
@@ -155,10 +152,10 @@ class SettingsTest extends CoreTestAbstract
 
     public function testSaveUpdates()
     {
-        Settings::save( ['cms.navdepth' => 5], $this->actor() );
-        Settings::save( ['cms.navdepth' => 6], $this->actor() );
+        Settings::save( ['cms.navdepth' => 4], $this->actor() );
+        Settings::save( ['cms.navdepth' => 2], $this->actor() );
 
-        $this->assertSame( 6, Settings::get( 'cms.navdepth' ) );
+        $this->assertSame( 2, Settings::get( 'cms.navdepth' ) );
         $this->assertSame( 1, Setting::count() );
     }
 
@@ -169,7 +166,7 @@ class SettingsTest extends CoreTestAbstract
             ['cms.unknown' => 1],
             ['cms.db' => 'other'],
             ['cms.navdepth' => 0],
-            ['cms.navdepth' => 11],
+            ['cms.navdepth' => 5],
             ['cms.navdepth' => 'abc'],
             ['cms.navdepth' => INF],
             ['cms.navdepth' => 2.5],
@@ -225,14 +222,14 @@ class SettingsTest extends CoreTestAbstract
     public function testSavePermission()
     {
         $this->expectException( PermissionException::class );
-        Settings::save( ['cms.navdepth' => 5], $this->actor( null, ['setting:view'] ) );
+        Settings::save( ['cms.navdepth' => 4], $this->actor( null, ['setting:view'] ) );
     }
 
 
     public function testSaveRestricted()
     {
         $this->expectException( PermissionException::class );
-        Settings::save( ['cms.navdepth' => 5], $this->actor( ['en'] ) );
+        Settings::save( ['cms.navdepth' => 4], $this->actor( ['en'] ) );
     }
 
 
@@ -240,18 +237,18 @@ class SettingsTest extends CoreTestAbstract
     {
         config( ['cms.navdepth' => 3] );
 
-        Settings::save( ['cms.navdepth' => 5], $this->actor() );
+        Settings::save( ['cms.navdepth' => 4], $this->actor() );
 
         // single tenant setup using the default tenant
         Tenancy::valueUsing( null );
         $this->assertSame( '', Tenancy::value() );
         $this->assertSame( 3, Settings::get( 'cms.navdepth' ) );
 
-        Settings::save( ['cms.navdepth' => 7], $this->actor() );
-        $this->assertSame( 7, Settings::get( 'cms.navdepth' ) );
+        Settings::save( ['cms.navdepth' => 1], $this->actor() );
+        $this->assertSame( 1, Settings::get( 'cms.navdepth' ) );
 
         Tenancy::valueUsing( fn() => 'test' );
-        $this->assertSame( 5, Settings::get( 'cms.navdepth' ) );
+        $this->assertSame( 4, Settings::get( 'cms.navdepth' ) );
 
         $this->assertSame( 2, DB::connection( 'testing' )->table( 'cms_settings' )->count() );
     }
@@ -380,51 +377,29 @@ class SettingsTest extends CoreTestAbstract
 
     public function testCache()
     {
-        Settings::save( ['cms.navdepth' => 5], $this->actor() );
-        $this->assertSame( 5, Settings::get( 'cms.navdepth' ) );
+        Settings::save( ['cms.navdepth' => 4], $this->actor() );
+        $this->assertSame( 4, Settings::get( 'cms.navdepth' ) );
 
         DB::connection( 'testing' )->table( 'cms_settings' )->delete();
-        $this->assertSame( 5, Settings::get( 'cms.navdepth' ) );
+        $this->assertSame( 4, Settings::get( 'cms.navdepth' ) );
 
         Cache::memo()->flush();
         $this->assertSame( config( 'cms.navdepth' ), Settings::get( 'cms.navdepth' ) );
     }
 
 
-    public function testPruneVersionsTenant()
+    public function testDefaultLocale()
     {
-        Tenancy::valueUsing( fn() => 'other' );
-        Settings::save( ['cms.versions' => 3], $this->actor() );
-        $element = Element::factory()->create();
+        config( ['cms.locales' => ['de', 'fr'], 'app.locale' => 'en'] );
+        $this->assertSame( 'de', Utils::defaultLocale() );
 
-        foreach( range( 1, 5 ) as $num ) {
-            $element->versions()->forceCreate( ['editor' => 'test', 'data' => ['type' => 'text', 'data' => ['text' => 'v' . $num]]] );
-        }
+        config( ['cms.locales' => ['en', 'de'], 'app.locale' => 'de'] );
+        $this->assertSame( 'de', Utils::defaultLocale() );
 
-        Tenancy::valueUsing( fn() => 'test' );
-        ( new PruneVersions( Element::class, 'other', [$element->id] ) )->handle();
+        config( ['cms.locales' => [], 'app.locale' => 'en'] );
+        $this->assertSame( 'en', Utils::defaultLocale() );
 
-        // the setting of the passed tenant is used instead of the one of the current tenant
-        $this->assertSame( 3, Version::withoutGlobalScopes()->where( 'tenant_id', 'other' )->where( 'versionable_id', $element->id )->count() );
-        $this->assertSame( 'test', Tenancy::value() );
-    }
-
-
-    public function testAdminLocales()
-    {
-        config( ['cms.locales' => ['en', 'de', 'fr'], 'cms.admin.locales' => ['de', 'xx'], 'app.locale' => 'en'] );
-
-        $this->assertEquals( ['en', 'de', 'fr'], Utils::locales() );
-        $this->assertEquals( ['de'], array_values( Utils::adminLocales() ) );
-        $this->assertTrue( Utils::isLocale( 'fr' ) );
-        $this->assertFalse( Utils::isAdminLocale( 'fr' ) );
-        $this->assertSame( 'de', Utils::adminLocale() );
-
-        config( ['cms.admin.locales' => ['xx']] );
-        $this->assertEquals( ['en', 'de', 'fr'], Utils::adminLocales() );
-        $this->assertSame( 'en', Utils::adminLocale() );
-
-        config( ['cms.admin.locales' => []] );
+        config( ['cms.locales' => ['en', 'de', 'fr']] );
     }
 
 

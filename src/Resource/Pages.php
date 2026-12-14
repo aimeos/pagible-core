@@ -79,7 +79,7 @@ class Pages
     {
         Permission::check( 'page:add', $user );
 
-        $input['lang'] = ( $input['lang'] ?? null ) ?: Utils::adminLocale();
+        $input['lang'] = ( $input['lang'] ?? null ) ?: Utils::defaultLocale();
         [$input, $domain] = $this->defaults( $input, $ref, $parent, $user );
 
         if( $sections ) {

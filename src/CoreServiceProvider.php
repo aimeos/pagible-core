@@ -172,7 +172,7 @@ class CoreServiceProvider extends Provider
                 'label' => 'Navigation depth',
                 'hint' => 'Number of levels shown in the navigation menus',
                 'min' => 1,
-                'max' => 10,
+                'max' => 4,
             ],
             'cms.translate.fallback' => [
                 'type' => 'select',
@@ -182,13 +182,6 @@ class CoreServiceProvider extends Provider
                     ['value' => 'hide', 'label' => 'Hide'],
                     ['value' => 'source', 'label' => 'Source language'],
                 ],
-            ],
-            'cms.versions' => [
-                'type' => 'number',
-                'label' => 'Stored versions',
-                'hint' => 'Number of versions kept for each page, element and file',
-                'min' => 1,
-                'max' => 100,
             ],
             'cms.image.quality' => [
                 'type' => 'slider',
